@@ -61,5 +61,10 @@ Phase 구현을 시작하기 전에 반드시 해당 설계 문서를 먼저 확
 | `docs/design/phase3.md` | Phase 3 | 버블 물리 — 중력·바닥/벽/천장 반사, BubbleSize 타입, Large 버블 1개 동작 |
 | `docs/design/phase4.md` | Phase 4 | 와이어 발사·충돌·버블 분열 — Wire 타입, splitBubble, wireHitsBubble 충돌 감지 |
 | `docs/design/phase5.md` | Phase 5 | 충돌 판정·라이프·게임오버·클리어 — GameState, AABB vs Circle, 깜빡임 연출, 오버레이 |
+| `docs/design/phase6.md` | Phase 6 | 점수(크기별)·제한시간·시간초과 패널티·클리어 보너스 |
+| `docs/design/phase7.md` | Phase 7 | 스테이지 시스템 — stages.ts, loadStage, HUD 스테이지 번호 |
+| `docs/design/phase8.md` | Phase 8 | Stage 1-2·1-3·MISSION 1 CLEAR 오버레이 |
+| `docs/design/phase9.md` | Phase 9 | 아이템 드롭 — Clock·Dynamite·Force Field |
+| `docs/design/phase10.md` | Phase 10 | 하이스코어 localStorage 저장·오버레이 점수 표시 |
 
 > 새 Phase 설계 문서가 추가될 때마다 위 테이블에 행을 추가한다.

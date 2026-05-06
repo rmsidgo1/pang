@@ -43,3 +43,9 @@
   border-color: #fff;
   color: #fff;
 }
+
+.game-overlay-score {
+  color: #ffdd00;
+  font-size: 1.1rem;
+  letter-spacing: 0.1em;
+}

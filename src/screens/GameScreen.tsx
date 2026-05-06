@@ -44,6 +44,7 @@ function GameScreen({ onBack }: Props) {
   const onBackRef        = useRef(onBack)
 
   const [overlay, setOverlay] = useState<OverlayType>(null)
+  const [overlayData, setOverlayData] = useState<{ score: number; best: number } | null>(null)
 
   useEffect(() => { onBackRef.current = onBack }, [onBack])
 
@@ -54,6 +55,13 @@ function GameScreen({ onBack }: Props) {
     if (!ctxOrNull) return
     const ctx: CanvasRenderingContext2D = ctxOrNull
     let rafId = 0
+
+    function saveHighScore(score: number): number {
+      const stored = parseInt(localStorage.getItem('pang-highscore') ?? '0', 10)
+      const best   = Math.max(score, stored)
+      localStorage.setItem('pang-highscore', String(best))
+      return best
+    }
 
     function loadStage(index: number) {
       const stage = MISSION1_STAGES[index]
@@ -70,6 +78,7 @@ function GameScreen({ onBack }: Props) {
       clockTimerRef.current = 0
       hasShieldRef.current  = false
       setOverlay(null)
+      setOverlayData(null)
     }
 
     function respawnPlayer() {
@@ -146,6 +155,8 @@ function GameScreen({ onBack }: Props) {
         timerRef.current = 0
         livesRef.current -= 1
         if (livesRef.current <= 0) {
+          const best = saveHighScore(scoreRef.current)
+          setOverlayData({ score: scoreRef.current, best })
           gameStateRef.current = 'gameover'
           setOverlay('gameover')
         } else {
@@ -209,6 +220,8 @@ function GameScreen({ onBack }: Props) {
         } else {
           livesRef.current -= 1
           if (livesRef.current <= 0) {
+            const best = saveHighScore(scoreRef.current)
+            setOverlayData({ score: scoreRef.current, best })
             gameStateRef.current = 'gameover'
             setOverlay('gameover')
           } else {
@@ -223,6 +236,8 @@ function GameScreen({ onBack }: Props) {
         scoreRef.current += Math.ceil(timerRef.current / 60) * TIME_BONUS_PER_SECOND
         const nextIdx = currentStageRef.current + 1
         if (nextIdx >= MISSION1_STAGES.length) {
+          const best = saveHighScore(scoreRef.current)
+          setOverlayData({ score: scoreRef.current, best })
           gameStateRef.current = 'missionclear'
           setOverlay('missionclear')
         } else {
@@ -374,9 +389,11 @@ function GameScreen({ onBack }: Props) {
     <div className="game-screen">
       <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} className="game-canvas" />
 
-      {overlay === 'gameover' && (
+      {overlay === 'gameover' && overlayData && (
         <div className="game-overlay">
           <p className="game-overlay-title">GAME OVER</p>
+          <p className="game-overlay-score">SCORE  {String(overlayData.score).padStart(6, '0')}</p>
+          <p className="game-overlay-score">BEST   {String(overlayData.best).padStart(6, '0')}</p>
           <button onClick={() => resetGameRef.current()}>다시 시작</button>
           <button onClick={onBack}>메인으로</button>
         </div>
@@ -391,10 +408,11 @@ function GameScreen({ onBack }: Props) {
         </div>
       )}
 
-      {overlay === 'missionclear' && (
+      {overlay === 'missionclear' && overlayData && (
         <div className="game-overlay">
-          <p className="game-overlay-title">MISSION 1</p>
-          <p className="game-overlay-title">CLEAR!</p>
+          <p className="game-overlay-title">MISSION 1  CLEAR!</p>
+          <p className="game-overlay-score">SCORE  {String(overlayData.score).padStart(6, '0')}</p>
+          <p className="game-overlay-score">BEST   {String(overlayData.best).padStart(6, '0')}</p>
           <button onClick={() => resetGameRef.current()}>처음부터</button>
           <button onClick={onBack}>메인으로</button>
         </div>
