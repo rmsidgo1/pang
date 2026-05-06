@@ -2,21 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { createPlayer, updatePlayer, type Player } from '../game/player'
 import { createBubble, updateBubble, splitBubble, type Bubble, BUBBLE_SCORE } from '../game/bubble'
 import { createWire, updateWire, isWireOffScreen, type Wire } from '../game/wire'
+import {
+  tryDropItem, updateItem, isItemExpired, itemHitsPlayer,
+  type Item, type ItemType, ITEM_SIZE, ITEM_STYLE, CLOCK_FRAMES,
+} from '../game/item'
 import { MISSION1_STAGES } from '../game/stages'
 import {
-  CANVAS_WIDTH,
-  CANVAS_HEIGHT,
-  HUD_HEIGHT,
-  FLOOR_Y,
-  FLOOR_HEIGHT,
-  PLAYER_WIDTH,
-  PLAYER_HEIGHT,
-  WIRE_WIDTH,
-  INITIAL_LIVES,
-  HIT_DURATION,
-  INVINCIBLE_DURATION,
-  TIME_LIMIT_SECONDS,
-  TIME_BONUS_PER_SECOND,
+  CANVAS_WIDTH, CANVAS_HEIGHT, HUD_HEIGHT,
+  FLOOR_Y, FLOOR_HEIGHT, PLAYER_WIDTH, PLAYER_HEIGHT, WIRE_WIDTH,
+  INITIAL_LIVES, HIT_DURATION, INVINCIBLE_DURATION,
+  TIME_LIMIT_SECONDS, TIME_BONUS_PER_SECOND,
 } from '../game/constants'
 import './GameScreen.css'
 
@@ -32,6 +27,7 @@ function GameScreen({ onBack }: Props) {
   const playerRef      = useRef<Player>(createPlayer())
   const bubblesRef     = useRef<Bubble[]>([])
   const wireRef        = useRef<Wire | null>(null)
+  const itemsRef       = useRef<Item[]>([])
   const keysRef        = useRef<Set<string>>(new Set())
   const livesRef         = useRef(INITIAL_LIVES)
   const scoreRef         = useRef(0)
@@ -40,6 +36,8 @@ function GameScreen({ onBack }: Props) {
   const gameStateRef     = useRef<GameState>('playing')
   const hitTimerRef      = useRef(0)
   const invincibleRef    = useRef(INVINCIBLE_DURATION)
+  const clockTimerRef    = useRef(0)
+  const hasShieldRef     = useRef(false)
   const respawnPlayerRef = useRef<() => void>(() => {})
   const loadStageRef     = useRef<(idx: number) => void>(() => {})
   const resetGameRef     = useRef<() => void>(() => {})
@@ -60,20 +58,24 @@ function GameScreen({ onBack }: Props) {
     function loadStage(index: number) {
       const stage = MISSION1_STAGES[index]
       currentStageRef.current = index
-      playerRef.current    = createPlayer()
-      bubblesRef.current   = stage.bubbles.map(b => createBubble(b.size, b.x, b.vxDir))
-      wireRef.current      = null
+      playerRef.current     = createPlayer()
+      bubblesRef.current    = stage.bubbles.map(b => createBubble(b.size, b.x, b.vxDir))
+      wireRef.current       = null
+      itemsRef.current      = []
       keysRef.current.clear()
-      timerRef.current     = stage.timeLimit * 60
-      gameStateRef.current = 'playing'
-      hitTimerRef.current  = 0
+      timerRef.current      = stage.timeLimit * 60
+      gameStateRef.current  = 'playing'
+      hitTimerRef.current   = 0
       invincibleRef.current = INVINCIBLE_DURATION
+      clockTimerRef.current = 0
+      hasShieldRef.current  = false
       setOverlay(null)
     }
 
     function respawnPlayer() {
       playerRef.current     = createPlayer()
       wireRef.current       = null
+      itemsRef.current      = []
       keysRef.current.clear()
       gameStateRef.current  = 'playing'
       hitTimerRef.current   = 0
@@ -91,6 +93,24 @@ function GameScreen({ onBack }: Props) {
     resetGameRef.current     = resetGame
 
     loadStage(0)
+
+    function applyItem(type: ItemType) {
+      switch (type) {
+        case 'clock':
+          clockTimerRef.current = CLOCK_FRAMES
+          break
+        case 'dynamite':
+          bubblesRef.current = bubblesRef.current.map(b =>
+            b.size === 'tiny'
+              ? b
+              : createBubble('tiny', b.x, b.vx > 0 ? 1 : -1, b.y)
+          )
+          break
+        case 'forcefield':
+          hasShieldRef.current = true
+          break
+      }
+    }
 
     function playerHitsBubble(player: Player, bubble: Bubble): boolean {
       const closestX = Math.max(player.x, Math.min(bubble.x, player.x + PLAYER_WIDTH))
@@ -112,7 +132,8 @@ function GameScreen({ onBack }: Props) {
 
       if (state === 'hit') {
         hitTimerRef.current -= 1
-        bubblesRef.current.forEach(updateBubble)
+        if (clockTimerRef.current > 0) clockTimerRef.current -= 1
+        else bubblesRef.current.forEach(updateBubble)
         if (hitTimerRef.current <= 0) respawnPlayerRef.current()
         return
       }
@@ -151,23 +172,49 @@ function GameScreen({ onBack }: Props) {
               ...splitBubble(hit),
             ]
             wireRef.current = null
+            const dropped = tryDropItem(hit.x, hit.y)
+            if (dropped) itemsRef.current = [...itemsRef.current, dropped]
           }
         }
       }
 
-      bubblesRef.current.forEach(updateBubble)
+      if (clockTimerRef.current > 0) {
+        clockTimerRef.current -= 1
+      } else {
+        bubblesRef.current.forEach(updateBubble)
+      }
+
+      // 아이템 업데이트 및 플레이어 충돌
+      const p = playerRef.current
+      const nextItems: Item[] = []
+      for (const item of itemsRef.current) {
+        updateItem(item)
+        if (!isItemExpired(item)) {
+          if (itemHitsPlayer(item, p.x, p.y, PLAYER_WIDTH, PLAYER_HEIGHT)) {
+            applyItem(item.type)
+          } else {
+            nextItems.push(item)
+          }
+        }
+      }
+      itemsRef.current = nextItems
 
       if (invincibleRef.current > 0) return
 
-      const isHit = bubblesRef.current.some(b => playerHitsBubble(playerRef.current, b))
+      const isHit = bubblesRef.current.some(b => playerHitsBubble(p, b))
       if (isHit) {
-        livesRef.current -= 1
-        if (livesRef.current <= 0) {
-          gameStateRef.current = 'gameover'
-          setOverlay('gameover')
+        if (hasShieldRef.current) {
+          hasShieldRef.current  = false
+          invincibleRef.current = INVINCIBLE_DURATION
         } else {
-          gameStateRef.current = 'hit'
-          hitTimerRef.current  = HIT_DURATION
+          livesRef.current -= 1
+          if (livesRef.current <= 0) {
+            gameStateRef.current = 'gameover'
+            setOverlay('gameover')
+          } else {
+            gameStateRef.current = 'hit'
+            hitTimerRef.current  = HIT_DURATION
+          }
         }
         return
       }
@@ -186,13 +233,26 @@ function GameScreen({ onBack }: Props) {
     }
 
     function drawBubble(bubble: Bubble) {
+      const frozen = clockTimerRef.current > 0
       ctx.beginPath()
       ctx.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(255, 215, 0, 0.15)'
+      ctx.fillStyle = frozen ? 'rgba(0, 150, 255, 0.15)' : 'rgba(255, 215, 0, 0.15)'
       ctx.fill()
-      ctx.strokeStyle = '#FFD700'
+      ctx.strokeStyle = frozen ? '#00aaff' : '#FFD700'
       ctx.lineWidth = 3
       ctx.stroke()
+    }
+
+    function drawItem(item: Item) {
+      const style = ITEM_STYLE[item.type]
+      const half  = ITEM_SIZE / 2
+      ctx.fillStyle = style.color
+      ctx.fillRect(item.x - half, item.y - half, ITEM_SIZE, ITEM_SIZE)
+      ctx.fillStyle = '#000'
+      ctx.font = 'bold 14px "Courier New", monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(style.label, item.x, item.y)
     }
 
     function render() {
@@ -205,6 +265,20 @@ function GameScreen({ onBack }: Props) {
       ctx.fillRect(0, HUD_HEIGHT, CANVAS_WIDTH, CANVAS_HEIGHT - HUD_HEIGHT)
       ctx.fillStyle = '#888'
       ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, FLOOR_HEIGHT)
+
+      // 방패 아우라
+      if (hasShieldRef.current) {
+        ctx.beginPath()
+        ctx.arc(
+          player.x + PLAYER_WIDTH / 2,
+          player.y + PLAYER_HEIGHT / 2,
+          Math.max(PLAYER_WIDTH, PLAYER_HEIGHT) * 0.9,
+          0, Math.PI * 2,
+        )
+        ctx.strokeStyle = 'rgba(68, 255, 68, 0.8)'
+        ctx.lineWidth = 3
+        ctx.stroke()
+      }
 
       const showPlayer =
         state === 'hit'
@@ -228,15 +302,16 @@ function GameScreen({ onBack }: Props) {
       }
 
       bubblesRef.current.forEach(drawBubble)
+      itemsRef.current.forEach(drawItem)
 
       ctx.fillStyle = '#444'
       ctx.fillRect(0, HUD_HEIGHT - 1, CANVAS_WIDTH, 1)
 
-      ctx.font = '18px "Courier New", monospace'
       ctx.textBaseline = 'middle'
       const hudMidY = HUD_HEIGHT / 2
 
       ctx.fillStyle = '#fff'
+      ctx.font = '18px "Courier New", monospace'
       ctx.textAlign = 'left'
       ctx.fillText('♥ '.repeat(livesRef.current).trimEnd(), 20, hudMidY)
 
@@ -253,6 +328,13 @@ function GameScreen({ onBack }: Props) {
       ctx.fillStyle = seconds <= 10 ? '#ff4444' : '#fff'
       ctx.textAlign = 'right'
       ctx.fillText(`TIME  ${String(seconds).padStart(2, '0')}`, CANVAS_WIDTH - 20, hudMidY)
+
+      if (clockTimerRef.current > 0) {
+        ctx.fillStyle = '#00ccff'
+        ctx.font = '13px "Courier New", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillText('FROZEN', CANVAS_WIDTH / 2, HUD_HEIGHT + 14)
+      }
     }
 
     function loop() {
