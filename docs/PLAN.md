@@ -244,7 +244,7 @@
 | Phase 4 | 와이어 & 버블 분열 | ✅ 완료 |
 | Phase 5 | 충돌 판정 & 게임 오버 | ✅ 완료 |
 | Phase 6 | 점수 & 시간제한 | ✅ 완료 |
-| Phase 7 | Stage 1-1 완성 | 🔲 대기 |
-| Phase 8 | Stage 1-2, 1-3 (Mission 1 완주) | 🔲 대기 |
+| Phase 7 | Stage 1-1 완성 | ✅ 완료 |
+| Phase 8 | Stage 1-2, 1-3 (Mission 1 완주) | ✅ 완료 |
 | Phase 9 | 아이템 시스템 | 🔲 대기 |
 | Phase 10 | 하이스코어 & UI 완성 | 🔲 대기 |
