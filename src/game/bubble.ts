@@ -58,6 +58,10 @@ export function splitBubble(bubble: Bubble): Bubble[] {
   ]
 }
 
+export const BUBBLE_SCORE: Record<BubbleSize, number> = {
+  large: 200, medium: 100, small: 50, tiny: 10,
+}
+
 export function updateBubble(bubble: Bubble): void {
   bubble.vy += GRAVITY
   bubble.x += bubble.vx

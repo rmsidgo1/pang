@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPlayer, updatePlayer, type Player } from '../game/player'
-import { createBubble, updateBubble, splitBubble, type Bubble } from '../game/bubble'
+import { createBubble, updateBubble, splitBubble, type Bubble, BUBBLE_SCORE } from '../game/bubble'
 import { createWire, updateWire, isWireOffScreen, type Wire } from '../game/wire'
 import {
   CANVAS_WIDTH,
@@ -15,6 +15,8 @@ import {
   HIT_DURATION,
   INVINCIBLE_DURATION,
   BUBBLE_STAGE1_X,
+  TIME_LIMIT_SECONDS,
+  TIME_BONUS_PER_SECOND,
 } from '../game/constants'
 import './GameScreen.css'
 
@@ -25,19 +27,21 @@ interface Props {
 }
 
 function GameScreen({ onBack }: Props) {
-  const canvasRef     = useRef<HTMLCanvasElement>(null)
-  const playerRef     = useRef<Player>(createPlayer())
-  const bubblesRef    = useRef<Bubble[]>([createBubble('large', BUBBLE_STAGE1_X, 1)])
-  const wireRef       = useRef<Wire | null>(null)
-  const keysRef       = useRef<Set<string>>(new Set())
+  const canvasRef      = useRef<HTMLCanvasElement>(null)
+  const playerRef      = useRef<Player>(createPlayer())
+  const bubblesRef     = useRef<Bubble[]>([createBubble('large', BUBBLE_STAGE1_X, 1)])
+  const wireRef        = useRef<Wire | null>(null)
+  const keysRef        = useRef<Set<string>>(new Set())
   const livesRef         = useRef(INITIAL_LIVES)
+  const scoreRef         = useRef(0)
+  const timerRef         = useRef(TIME_LIMIT_SECONDS * 60)
   const gameStateRef     = useRef<GameState>('playing')
   const hitTimerRef      = useRef(0)
   const invincibleRef    = useRef(INVINCIBLE_DURATION)
   const respawnPlayerRef = useRef<() => void>(() => {})
   const resetStageRef    = useRef<() => void>(() => {})
   const resetGameRef     = useRef<() => void>(() => {})
-  const onBackRef     = useRef(onBack)
+  const onBackRef        = useRef(onBack)
 
   const [overlay, setOverlay] = useState<'gameover' | 'cleared' | null>(null)
 
@@ -54,7 +58,6 @@ function GameScreen({ onBack }: Props) {
 
     let rafId = 0
 
-    // 피격 후 플레이어만 초기 위치로 재등장 (버블은 그대로 유지)
     function respawnPlayer() {
       playerRef.current     = createPlayer()
       wireRef.current       = null
@@ -64,12 +67,12 @@ function GameScreen({ onBack }: Props) {
       invincibleRef.current = INVINCIBLE_DURATION
     }
 
-    // 스테이지 전체 초기화 (게임오버 재시작, 스테이지 클리어 후 다시 하기)
     function resetStage() {
       playerRef.current     = createPlayer()
       bubblesRef.current    = [createBubble('large', BUBBLE_STAGE1_X, 1)]
       wireRef.current       = null
       keysRef.current.clear()
+      timerRef.current      = TIME_LIMIT_SECONDS * 60
       gameStateRef.current  = 'playing'
       hitTimerRef.current   = 0
       invincibleRef.current = INVINCIBLE_DURATION
@@ -78,6 +81,7 @@ function GameScreen({ onBack }: Props) {
 
     function resetGame() {
       livesRef.current = INITIAL_LIVES
+      scoreRef.current = 0
       resetStage()
     }
 
@@ -101,7 +105,6 @@ function GameScreen({ onBack }: Props) {
 
     function update() {
       const state = gameStateRef.current
-
       if (state === 'gameover' || state === 'cleared') return
 
       if (state === 'hit') {
@@ -113,9 +116,24 @@ function GameScreen({ onBack }: Props) {
 
       // playing
       updatePlayer(playerRef.current, keysRef.current)
-
       if (invincibleRef.current > 0) invincibleRef.current -= 1
 
+      // 타이머 카운트다운
+      timerRef.current -= 1
+      if (timerRef.current <= 0) {
+        timerRef.current = 0
+        livesRef.current -= 1
+        if (livesRef.current <= 0) {
+          gameStateRef.current = 'gameover'
+          setOverlay('gameover')
+        } else {
+          gameStateRef.current = 'hit'
+          hitTimerRef.current  = HIT_DURATION
+        }
+        return
+      }
+
+      // 와이어
       const wire = wireRef.current
       if (wire !== null) {
         updateWire(wire)
@@ -125,11 +143,12 @@ function GameScreen({ onBack }: Props) {
           const bubbles = bubblesRef.current
           const hitIndex = bubbles.findIndex(b => wireHitsBubble(wire, b))
           if (hitIndex >= 0) {
-            const newBubbles = splitBubble(bubbles[hitIndex])
+            const hit = bubbles[hitIndex]
+            scoreRef.current += BUBBLE_SCORE[hit.size]
             bubblesRef.current = [
               ...bubbles.slice(0, hitIndex),
               ...bubbles.slice(hitIndex + 1),
-              ...newBubbles,
+              ...splitBubble(hit),
             ]
             wireRef.current = null
           }
@@ -154,6 +173,7 @@ function GameScreen({ onBack }: Props) {
       }
 
       if (bubblesRef.current.length === 0) {
+        scoreRef.current += Math.ceil(timerRef.current / 60) * TIME_BONUS_PER_SECOND
         gameStateRef.current = 'cleared'
         setOverlay('cleared')
       }
@@ -171,21 +191,15 @@ function GameScreen({ onBack }: Props) {
 
     function render() {
       const player = playerRef.current
+      const state  = gameStateRef.current
 
-      // HUD 배경
       ctx.fillStyle = '#000'
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
-
-      // 게임 플레이 영역 배경
       ctx.fillStyle = '#1a1a2e'
       ctx.fillRect(0, HUD_HEIGHT, CANVAS_WIDTH, CANVAS_HEIGHT - HUD_HEIGHT)
-
-      // 바닥
       ctx.fillStyle = '#888'
       ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, FLOOR_HEIGHT)
 
-      // 플레이어 깜빡임: hit(8프레임) / invincible(4프레임) / 그 외 항상 표시
-      const state = gameStateRef.current
       const showPlayer =
         state === 'hit'
           ? Math.floor(hitTimerRef.current / 8) % 2 === 0
@@ -197,7 +211,6 @@ function GameScreen({ onBack }: Props) {
         ctx.fillRect(player.x, player.y, PLAYER_WIDTH, PLAYER_HEIGHT)
       }
 
-      // 와이어
       if (wireRef.current !== null) {
         const wire = wireRef.current
         ctx.strokeStyle = '#fff'
@@ -208,25 +221,26 @@ function GameScreen({ onBack }: Props) {
         ctx.stroke()
       }
 
-      // 버블
       bubblesRef.current.forEach(drawBubble)
 
-      // HUD 구분선
       ctx.fillStyle = '#444'
       ctx.fillRect(0, HUD_HEIGHT - 1, CANVAS_WIDTH, 1)
 
-      // HUD 텍스트
-      ctx.fillStyle = '#fff'
       ctx.font = '18px "Courier New", monospace'
       ctx.textBaseline = 'middle'
       const hudMidY = HUD_HEIGHT / 2
+
+      ctx.fillStyle = '#fff'
       ctx.textAlign = 'left'
-      const hearts = '♥ '.repeat(livesRef.current).trimEnd()
-      ctx.fillText(hearts, 20, hudMidY)
+      ctx.fillText('♥ '.repeat(livesRef.current).trimEnd(), 20, hudMidY)
+
       ctx.textAlign = 'center'
-      ctx.fillText('SCORE  000000', CANVAS_WIDTH / 2, hudMidY)
+      ctx.fillText(`SCORE  ${String(scoreRef.current).padStart(6, '0')}`, CANVAS_WIDTH / 2, hudMidY)
+
+      const seconds = Math.ceil(timerRef.current / 60)
+      ctx.fillStyle = seconds <= 10 ? '#ff4444' : '#fff'
       ctx.textAlign = 'right'
-      ctx.fillText('TIME  60', CANVAS_WIDTH - 20, hudMidY)
+      ctx.fillText(`TIME  ${String(seconds).padStart(2, '0')}`, CANVAS_WIDTH - 20, hudMidY)
     }
 
     function loop() {
@@ -239,10 +253,7 @@ function GameScreen({ onBack }: Props) {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
         e.preventDefault()
       }
-      if (e.key === 'Escape') {
-        onBackRef.current()
-        return
-      }
+      if (e.key === 'Escape') { onBackRef.current(); return }
       if (e.key === ' ') {
         if (gameStateRef.current === 'playing' && wireRef.current === null) {
           wireRef.current = createWire(playerRef.current)
@@ -252,9 +263,7 @@ function GameScreen({ onBack }: Props) {
       keysRef.current.add(e.key)
     }
 
-    function handleKeyUp(e: KeyboardEvent) {
-      keysRef.current.delete(e.key)
-    }
+    function handleKeyUp(e: KeyboardEvent) { keysRef.current.delete(e.key) }
 
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
@@ -269,12 +278,7 @@ function GameScreen({ onBack }: Props) {
 
   return (
     <div className="game-screen">
-      <canvas
-        ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
-        className="game-canvas"
-      />
+      <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} className="game-canvas" />
 
       {overlay === 'gameover' && (
         <div className="game-overlay">

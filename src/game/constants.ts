@@ -17,6 +17,9 @@ export const WIRE_SPEED = 10
 export const WIRE_WIDTH = 3
 
 export const INITIAL_LIVES       = 3
-export const HIT_DURATION        = 120  // 피격 후 깜빡임 지속 프레임 (~2초)
-export const INVINCIBLE_DURATION = 90   // 스테이지 시작·재시작 후 무적 프레임 (~1.5초)
-export const BUBBLE_STAGE1_X     = 100  // Stage 1-1 버블 초기 x (좌측 벽 근처)
+export const HIT_DURATION        = 120
+export const INVINCIBLE_DURATION = 90
+export const BUBBLE_STAGE1_X     = 100
+
+export const TIME_LIMIT_SECONDS    = 60
+export const TIME_BONUS_PER_SECOND = 10
