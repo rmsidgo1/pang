@@ -60,5 +60,6 @@ Phase 구현을 시작하기 전에 반드시 해당 설계 문서를 먼저 확
 | `docs/design/phase2.md` | Phase 2 | 게임 화면 — Canvas API 기반 게임 루프, 플레이어 좌우 이동, HUD 레이아웃 |
 | `docs/design/phase3.md` | Phase 3 | 버블 물리 — 중력·바닥/벽/천장 반사, BubbleSize 타입, Large 버블 1개 동작 |
 | `docs/design/phase4.md` | Phase 4 | 와이어 발사·충돌·버블 분열 — Wire 타입, splitBubble, wireHitsBubble 충돌 감지 |
+| `docs/design/phase5.md` | Phase 5 | 충돌 판정·라이프·게임오버·클리어 — GameState, AABB vs Circle, 깜빡임 연출, 오버레이 |
 
 > 새 Phase 설계 문서가 추가될 때마다 위 테이블에 행을 추가한다.
