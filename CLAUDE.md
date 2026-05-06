@@ -39,9 +39,24 @@ npm run preview
 
 | 파일 | 내용 |
 |------|------|
+| `docs/PLAN.md` | Phase별 개발 목표 — 각 Phase는 직접 플레이 가능한 동작하는 SW를 목표로 하며, Phase 완료 시 고객 피드백을 받아 다음 Phase에 반영한다 |
 | `docs/PRD.md` | 원작 팡(PANG) 게임 분석 및 전체 게임 개요 |
 | `docs/FEATURES/main.md` | 메인 화면 구성 및 상태 전환 흐름 |
 | `docs/FEATURES/game_rule.md` | 버블·무기·아이템·점수 등 게임 룰 상세 |
 | `docs/FEATURES/mission1.md` | Mission 1 스테이지 구성 및 난이도 설계 |
 
 기능 구현 전 반드시 해당 문서를 확인하고, 설계 변경 시 문서도 함께 업데이트한다.
+
+---
+
+## Phase 설계 문서
+
+각 Phase의 구현 설계는 `docs/design/phase{N}.md` 파일로 관리한다.
+Phase 구현을 시작하기 전에 반드시 해당 설계 문서를 먼저 확인한다.
+
+| 파일 | Phase | 내용 |
+|------|-------|------|
+| `docs/design/phase1.md` | Phase 1 | 메인 화면 — 타이틀, 메뉴(GAME START / HIGH SCORE / GAME EXIT), 키보드 이벤트, 컴포넌트 구조 |
+| `docs/design/phase2.md` | Phase 2 | 게임 화면 — Canvas API 기반 게임 루프, 플레이어 좌우 이동, HUD 레이아웃 |
+
+> 새 Phase 설계 문서가 추가될 때마다 위 테이블에 행을 추가한다.
