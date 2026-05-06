@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createPlayer, updatePlayer, type Player } from '../game/player'
+import { createBubble, updateBubble, type Bubble } from '../game/bubble'
 import {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
@@ -18,6 +19,7 @@ interface Props {
 function GameScreen({ onBack }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playerRef = useRef<Player>(createPlayer())
+  const bubblesRef = useRef<Bubble[]>([createBubble('large', CANVAS_WIDTH / 2, 1)])
   const keysRef = useRef<Set<string>>(new Set())
   const onBackRef = useRef(onBack)
   useEffect(() => {
@@ -35,6 +37,17 @@ function GameScreen({ onBack }: Props) {
 
     function update() {
       updatePlayer(playerRef.current, keysRef.current)
+      bubblesRef.current.forEach(updateBubble)
+    }
+
+    function drawBubble(bubble: Bubble) {
+      ctx.beginPath()
+      ctx.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255, 215, 0, 0.15)'
+      ctx.fill()
+      ctx.strokeStyle = '#FFD700'
+      ctx.lineWidth = 3
+      ctx.stroke()
     }
 
     function render() {
@@ -52,6 +65,13 @@ function GameScreen({ onBack }: Props) {
       ctx.fillStyle = '#888'
       ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, FLOOR_HEIGHT)
 
+      // 플레이어
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(player.x, player.y, PLAYER_WIDTH, PLAYER_HEIGHT)
+
+      // 버블 (플레이어 앞)
+      bubblesRef.current.forEach(drawBubble)
+
       // HUD 구분선
       ctx.fillStyle = '#444'
       ctx.fillRect(0, HUD_HEIGHT - 1, CANVAS_WIDTH, 1)
@@ -67,10 +87,6 @@ function GameScreen({ onBack }: Props) {
       ctx.fillText('SCORE  000000', CANVAS_WIDTH / 2, hudMidY)
       ctx.textAlign = 'right'
       ctx.fillText('TIME  60', CANVAS_WIDTH - 20, hudMidY)
-
-      // 플레이어
-      ctx.fillStyle = '#fff'
-      ctx.fillRect(player.x, player.y, PLAYER_WIDTH, PLAYER_HEIGHT)
     }
 
     function loop() {

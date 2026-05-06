@@ -58,5 +58,6 @@ Phase 구현을 시작하기 전에 반드시 해당 설계 문서를 먼저 확
 |------|-------|------|
 | `docs/design/phase1.md` | Phase 1 | 메인 화면 — 타이틀, 메뉴(GAME START / HIGH SCORE / GAME EXIT), 키보드 이벤트, 컴포넌트 구조 |
 | `docs/design/phase2.md` | Phase 2 | 게임 화면 — Canvas API 기반 게임 루프, 플레이어 좌우 이동, HUD 레이아웃 |
+| `docs/design/phase3.md` | Phase 3 | 버블 물리 — 중력·바닥/벽/천장 반사, BubbleSize 타입, Large 버블 1개 동작 |
 
 > 새 Phase 설계 문서가 추가될 때마다 위 테이블에 행을 추가한다.
