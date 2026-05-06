@@ -25,16 +25,37 @@ const BUBBLE_PROPS: Record<BubbleSize, BubbleProp> = {
   tiny:   { radius: 10, bounceVy:  -5, speed: 4   },
 }
 
-export function createBubble(size: BubbleSize, x: number, vxDir: 1 | -1): Bubble {
+export function createBubble(
+  size: BubbleSize,
+  x: number,
+  vxDir: 1 | -1,
+  y?: number,
+): Bubble {
   const props = BUBBLE_PROPS[size]
   return {
     x,
-    y: FLOOR_Y - props.radius,
+    y: y ?? FLOOR_Y - props.radius,
     vx: props.speed * vxDir,
     vy: props.bounceVy,
     size,
     radius: props.radius,
   }
+}
+
+const NEXT_SIZE: Record<BubbleSize, BubbleSize | null> = {
+  large: 'medium',
+  medium: 'small',
+  small: 'tiny',
+  tiny: null,
+}
+
+export function splitBubble(bubble: Bubble): Bubble[] {
+  const nextSize = NEXT_SIZE[bubble.size]
+  if (nextSize === null) return []
+  return [
+    createBubble(nextSize, bubble.x, -1, bubble.y),
+    createBubble(nextSize, bubble.x,  1, bubble.y),
+  ]
 }
 
 export function updateBubble(bubble: Bubble): void {

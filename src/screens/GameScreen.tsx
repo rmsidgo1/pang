@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPlayer, updatePlayer, type Player } from '../game/player'
-import { createBubble, updateBubble, type Bubble } from '../game/bubble'
+import { createBubble, updateBubble, splitBubble, type Bubble } from '../game/bubble'
+import { createWire, updateWire, isWireOffScreen, type Wire } from '../game/wire'
 import {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
@@ -9,6 +10,7 @@ import {
   FLOOR_HEIGHT,
   PLAYER_WIDTH,
   PLAYER_HEIGHT,
+  WIRE_WIDTH,
 } from '../game/constants'
 import './GameScreen.css'
 
@@ -20,6 +22,7 @@ function GameScreen({ onBack }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playerRef = useRef<Player>(createPlayer())
   const bubblesRef = useRef<Bubble[]>([createBubble('large', CANVAS_WIDTH / 2, 1)])
+  const wireRef = useRef<Wire | null>(null)
   const keysRef = useRef<Set<string>>(new Set())
   const onBackRef = useRef(onBack)
   useEffect(() => {
@@ -35,8 +38,37 @@ function GameScreen({ onBack }: Props) {
 
     let rafId = 0
 
+    function wireHitsBubble(wire: Wire, bubble: Bubble): boolean {
+      if (Math.abs(wire.x - bubble.x) > bubble.radius) return false
+      return wire.top <= bubble.y + bubble.radius &&
+             wire.bottom >= bubble.y - bubble.radius
+    }
+
     function update() {
       updatePlayer(playerRef.current, keysRef.current)
+
+      const wire = wireRef.current
+      if (wire !== null) {
+        updateWire(wire)
+
+        if (isWireOffScreen(wire)) {
+          wireRef.current = null
+        } else {
+          const bubbles = bubblesRef.current
+          const hitIndex = bubbles.findIndex(b => wireHitsBubble(wire, b))
+
+          if (hitIndex >= 0) {
+            const newBubbles = splitBubble(bubbles[hitIndex])
+            bubblesRef.current = [
+              ...bubbles.slice(0, hitIndex),
+              ...bubbles.slice(hitIndex + 1),
+              ...newBubbles,
+            ]
+            wireRef.current = null
+          }
+        }
+      }
+
       bubblesRef.current.forEach(updateBubble)
     }
 
@@ -69,7 +101,18 @@ function GameScreen({ onBack }: Props) {
       ctx.fillStyle = '#fff'
       ctx.fillRect(player.x, player.y, PLAYER_WIDTH, PLAYER_HEIGHT)
 
-      // 버블 (플레이어 앞)
+      // 와이어
+      if (wireRef.current !== null) {
+        const wire = wireRef.current
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = WIRE_WIDTH
+        ctx.beginPath()
+        ctx.moveTo(wire.x, wire.bottom)
+        ctx.lineTo(wire.x, wire.top)
+        ctx.stroke()
+      }
+
+      // 버블 (플레이어·와이어 앞)
       bubblesRef.current.forEach(drawBubble)
 
       // HUD 구분선
@@ -96,11 +139,17 @@ function GameScreen({ onBack }: Props) {
     }
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
         e.preventDefault()
       }
       if (e.key === 'Escape') {
         onBackRef.current()
+        return
+      }
+      if (e.key === ' ') {
+        if (wireRef.current === null) {
+          wireRef.current = createWire(playerRef.current)
+        }
         return
       }
       keysRef.current.add(e.key)

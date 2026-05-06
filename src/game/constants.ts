@@ -12,3 +12,6 @@ export const PLAYER_START_X = (CANVAS_WIDTH - PLAYER_WIDTH) / 2
 export const PLAYER_Y = FLOOR_Y - PLAYER_HEIGHT       // 500
 
 export const GRAVITY = 0.3
+
+export const WIRE_SPEED = 10
+export const WIRE_WIDTH = 3
